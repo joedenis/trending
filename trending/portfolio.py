@@ -34,7 +34,7 @@ class Portfolio(object):
             pt = self.positions[ticker]
             if self.price_handler.istick():
                 bid, ask = self.price_handler.get_best_bid_ask(ticker)
-            elif self.adj:
+            elif self.adj == "adj_close":
                 close_price = self.price_handler.get_last_adj_close(ticker)
                 bid = close_price
                 ask = close_price

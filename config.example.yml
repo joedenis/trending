@@ -1,0 +1,12 @@
+# Copy to config.yml (git-ignored) and edit for your machine.
+# Any key can also be overridden with an environment variable,
+# e.g. TRENDING_CSV_DATA_DIR=/data/prices. Relative defaults are the repo root.
+
+# Daily OHLCV price files, one <TICKER>.csv per instrument
+CSV_DATA_DIR: ~/trending-data/prices
+# Tearsheets, trade logs and other backtest output
+OUTPUT_DIR: ~/trending-data/output
+# Point-in-time S&P 500 universe (download_sp500_data.py, extended to today by
+# extend_sp500_universe.py)
+UNIVERSE_DIR: ~/trending-data/sp500
+

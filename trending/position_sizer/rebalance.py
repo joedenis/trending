@@ -42,7 +42,9 @@ class LiquidateRebalancePositionSizer(AbstractPositionSizer):
             weight = self.ticker_weights[ticker]
             # Determine total portfolio value, work out dollar weight
             # and finally determine integer quantity of shares to purchase
-            price = portfolio.price_handler.tickers[ticker]["adj_close"]
+            # Size on the same price the portfolio trades and values at.
+            price_key = "adj_close" if portfolio.adj == "adj_close" else "close"
+            price = portfolio.price_handler.tickers[ticker][price_key]
             price = PriceParser.display(price)
             equity = PriceParser.display(portfolio.equity)
             dollar_weight = weight * equity

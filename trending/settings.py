@@ -1,66 +1,81 @@
+"""
+Runtime configuration.
+
+Machine-specific values (data folders, output folder, private file paths) are
+kept out of the code and read from a YAML file, in this order of precedence:
+
+1. Environment variables, e.g. ``TRENDING_CSV_DATA_DIR=/data/prices``
+2. The file named by ``$TRENDING_CONFIG``, else ``config.yml`` at the repo
+   root, else the legacy ``~/qstrader.yml``
+3. The defaults below (folders relative to the repo root)
+
+Copy ``config.example.yml`` to ``config.yml`` to get started; ``config.yml``
+is git-ignored.
+"""
 import os
-import time
-import warnings
+
 import yaml
-from munch import munchify, unmunchify
+from munch import munchify
+
+ENV_VAR_ROOT = "TRENDING"
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LEGACY_CONFIG_FILENAME = os.path.expanduser("~/qstrader.yml")
 
 
-ENV_VAR_ROOT = 'QSTRADER'
-DEFAULT_CONFIG_FILENAME = '~/qstrader.yml'
+def _default_config_filename():
+    explicit = os.environ.get(ENV_VAR_ROOT + "_CONFIG")
+    if explicit:
+        return explicit
+    local = os.path.join(REPO_ROOT, "config.yml")
+    if os.path.exists(local):
+        return local
+    return LEGACY_CONFIG_FILENAME
 
 
-def from_env(key, default_value=None, root=ENV_VAR_ROOT):
-    """Returns a value (url, login, password)
-    using either default_value or using environment variable"""
-    if root != "":
-        ENV_VAR_KEY = root + "_" + key.upper()
-    else:
-        ENV_VAR_KEY = key.upper()
-    if default_value == '' or default_value is None:
-        try:
-            return(os.environ[ENV_VAR_KEY])
-        except Exception:
-            warnings.warn("You should pass %s using --%s or using environment variable %r" % (key, key, ENV_VAR_KEY))
-            return(default_value)
-    else:
-        return(default_value)
+DEFAULT_CONFIG_FILENAME = _default_config_filename()
 
-
-DEFAULT = munchify({
-    "CSV_DATA_DIR": from_env("CSV_DATA_DIR", "~/data"),
-    "OUTPUT_DIR": from_env("OUTPUT_DIR", "~/out")
-})
-
+DEFAULTS = {
+    # Daily OHLCV CSVs, one file per ticker (<TICKER>.csv)
+    "CSV_DATA_DIR": os.path.join(REPO_ROOT, "data"),
+    # Tearsheets, trade logs and other backtest artefacts
+    "OUTPUT_DIR": os.path.join(REPO_ROOT, "output"),
+    # Point-in-time S&P 500 universe built by scripts/download_sp500_data.py
+    "UNIVERSE_DIR": os.path.join(REPO_ROOT, "data"),
+}
 
 TEST = munchify({
     "CSV_DATA_DIR": "data",
-    "OUTPUT_DIR": "out"
+    "OUTPUT_DIR": "out",
+    "UNIVERSE_DIR": "data",
 })
 
 
-def from_file(fname=DEFAULT_CONFIG_FILENAME, testing=False):
+def _apply_env_overrides(conf):
+    for key in list(conf.keys()):
+        env_key = "%s_%s" % (ENV_VAR_ROOT, key.upper())
+        if env_key in os.environ:
+            conf[key] = os.environ[env_key]
+    return conf
+
+
+def from_file(fname=None, testing=False):
+    """
+    Load configuration as an attribute-accessible dict (``config.CSV_DATA_DIR``).
+
+    Missing keys fall back to ``DEFAULTS``; a missing file is not an error.
+    """
     if testing:
         return TEST
-    try:
-        with open(os.path.expanduser(fname)) as fd:
-            conf = yaml.load(fd)
-        conf = munchify(conf)
-        return conf
-    except IOError:
-        print("A configuration file named '%s' is missing" % fname)
-        s_conf = yaml.dump(unmunchify(DEFAULT), explicit_start=True, indent=True, default_flow_style=False)
-        print("""
-Creating this file
-
-%s
-
-You still have to create directories with data and put your data in!
-""" % s_conf)
-        time.sleep(3)
-        try:
-            with open(os.path.expanduser(fname), "w") as fd:
-                fd.write(s_conf)
-        except IOError:
-            print("Can create '%s'" % fname)
-    print("Trying anyway with default configuration")
-    return DEFAULT
+    fname = os.path.expanduser(fname or DEFAULT_CONFIG_FILENAME)
+    conf = dict(DEFAULTS)
+    if os.path.exists(fname):
+        with open(fname) as fd:
+            conf.update(yaml.safe_load(fd) or {})
+    else:
+        print("No config file at '%s'; using defaults. "
+              "Copy config.example.yml to config.yml to customise." % fname)
+    conf = _apply_env_overrides(conf)
+    for key, value in conf.items():
+        if key.endswith("_DIR") or key.endswith("_PATH"):
+            conf[key] = os.path.expanduser(str(value))
+    return munchify(conf)

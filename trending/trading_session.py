@@ -1,3 +1,4 @@
+import os
 # from __future__ import print_function
 from datetime import datetime
 # think this works for python 3
@@ -171,9 +172,11 @@ class TradingSession(object):
             )
         )
         if not testing:
+            if filename is not None and hasattr(self.statistics, "save_equity_csv"):
+                self.statistics.save_equity_csv(os.path.splitext(filename)[0] + "_equity.csv")
             try:
                 self.statistics.plot_results(filename)
-            except:
-                print("Didn't work with the statistics")
+            except Exception as exc:
+                print("Could not plot the tearsheet: %r" % exc)
 
         return results

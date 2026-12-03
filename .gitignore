@@ -1,3 +1,27 @@
+# Local configuration (copy config.example.yml) and private scripts
+/scripts/private/
+config.yml
+
+# Market data and backtest output - large and/or licensed, never committed
 /data/
-/venv
+/trending/data/
+/trending/output/
+/output/
 /WIKI_PRICES.csv
+*.pkl
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+venv/
+.venv/
+
+# Editors
+.idea/
+.vscode/
+*.save
+*.swp

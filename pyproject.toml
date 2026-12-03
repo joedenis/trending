@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trending"
+version = "0.3.0"
+description = "Event-driven backtesting engine and systematic trend/momentum strategies"
+readme = "README.md"
+requires-python = ">=3.7"
+license = { text = "MIT" }
+dependencies = [
+    "matplotlib",
+    "multipledispatch",
+    "munch",
+    "numpy",
+    "pandas",
+    "pandas-market-calendars",
+    "PyYAML",
+    "scipy",
+    "seaborn",
+]
+
+[project.optional-dependencies]
+data = ["beautifulsoup4", "lxml", "pandas-datareader", "requests", "xlrd", "yfinance"]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["trending*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

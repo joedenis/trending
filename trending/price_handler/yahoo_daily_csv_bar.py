@@ -48,7 +48,11 @@ class YahooDailyCsvBarPriceHandler(AbstractBarPriceHandler):
         the specified CSV data directory, converting them into
         them into a pandas DataFrame, stored in a dictionary.
         """
-        ticker_path = os.path.join(self.csv_dir, "%s.csv" % ticker)
+        # csv_dir may be one folder or a list searched in order, e.g. a
+        # point-in-time universe folder first, then a general price folder.
+        dirs = [self.csv_dir] if isinstance(self.csv_dir, str) else list(self.csv_dir)
+        candidates = [os.path.join(d, "%s.csv" % ticker) for d in dirs]
+        ticker_path = next((c for c in candidates if os.path.exists(c)), candidates[0])
         self.tickers_data[ticker] = pd.io.parsers.read_csv(
             ticker_path, header=0, parse_dates=True,
             index_col=0, names=(

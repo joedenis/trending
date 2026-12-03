@@ -29,6 +29,11 @@ import os
 matplotlib.use("TkAgg")  # Do this before importing pyplot!
 # import matplotlib.pyplot as plt
 
+def _year_step(index, max_labels=12):
+    years = index[-1].year - index[0].year + 1
+    return max(1, int(np.ceil(years / float(max_labels))))
+
+
 class TearsheetStatistics(AbstractStatistics):
     """
     Displays a Matplotlib-generated 'one-pager' as often
@@ -67,8 +72,10 @@ class TearsheetStatistics(AbstractStatistics):
             self.portfolio_handler.portfolio.equity
         )
         if self.benchmark is not None:
+            # Adjusted close, so the benchmark includes reinvested dividends
+            # (the raw close understates SPY by roughly 2% a year).
             self.equity_benchmark[timestamp] = PriceParser.display(
-                self.price_handler.get_last_close(self.benchmark)
+                self.price_handler.get_last_adj_close(self.benchmark)
             )
 
     def get_results(self):
@@ -184,10 +191,10 @@ class TearsheetStatistics(AbstractStatistics):
         y_axis_formatter = FuncFormatter(format_two_dec)
         ax.yaxis.set_major_formatter(FuncFormatter(y_axis_formatter))
         ax.xaxis.set_tick_params(reset=True)
-        ax.yaxis.grid(linestyle=':')
-        ax.xaxis.set_major_locator(mdates.YearLocator(1))
+        ax.yaxis.grid(True, linestyle=':')
+        ax.xaxis.set_major_locator(mdates.YearLocator(_year_step(stats['returns'].index)))
         ax.xaxis.set_major_formatter(mdates.DateFormatter('%Y'))
-        ax.xaxis.grid(linestyle=':')
+        ax.xaxis.grid(True, linestyle=':')
 
         if self.benchmark is not None:
             benchmark = stats['cum_returns_b']
@@ -225,10 +232,10 @@ class TearsheetStatistics(AbstractStatistics):
         y_axis_formatter = FuncFormatter(format_two_dec)
         ax.yaxis.set_major_formatter(FuncFormatter(y_axis_formatter))
         ax.xaxis.set_tick_params(reset=True)
-        ax.yaxis.grid(linestyle=':')
-        ax.xaxis.set_major_locator(mdates.YearLocator(1))
+        ax.yaxis.grid(True, linestyle=':')
+        ax.xaxis.set_major_locator(mdates.YearLocator(_year_step(stats['returns'].index)))
         ax.xaxis.set_major_formatter(mdates.DateFormatter('%Y'))
-        ax.xaxis.grid(linestyle=':')
+        ax.xaxis.grid(True, linestyle=':')
 
         if self.benchmark is not None:
             benchmark = stats['rolling_sharpe_b']
@@ -262,11 +269,11 @@ class TearsheetStatistics(AbstractStatistics):
 
         y_axis_formatter = FuncFormatter(format_perc)
         ax.yaxis.set_major_formatter(FuncFormatter(y_axis_formatter))
-        ax.yaxis.grid(linestyle=':')
+        ax.yaxis.grid(True, linestyle=':')
         ax.xaxis.set_tick_params(reset=True)
-        ax.xaxis.set_major_locator(mdates.YearLocator(1))
+        ax.xaxis.set_major_locator(mdates.YearLocator(_year_step(stats['returns'].index)))
         ax.xaxis.set_major_formatter(mdates.DateFormatter('%Y'))
-        ax.xaxis.grid(linestyle=':')
+        ax.xaxis.grid(True, linestyle=':')
 
         underwater = -100 * drawdown
         underwater.plot(ax=ax, lw=2, kind='area', color='red', alpha=0.3, **kwargs)
@@ -294,11 +301,12 @@ class TearsheetStatistics(AbstractStatistics):
             inplace=True
         )
 
+        # Every cell is labelled; the font shrinks for long histories.
         sns.heatmap(
-            monthly_ret.fillna(0) * 100.0,
+            monthly_ret * 100.0,
             annot=True,
             fmt="0.1f",
-            annot_kws={"size": 8},
+            annot_kws={"size": 8 if len(monthly_ret) <= 10 else 5.5},
             alpha=1.0,
             center=0.0,
             cbar=False,
@@ -325,14 +333,19 @@ class TearsheetStatistics(AbstractStatistics):
 
         y_axis_formatter = FuncFormatter(format_perc)
         ax.yaxis.set_major_formatter(FuncFormatter(y_axis_formatter))
-        ax.yaxis.grid(linestyle=':')
+        ax.yaxis.grid(True, linestyle=':')
 
         yly_ret = perf.aggregate_returns(returns, 'yearly') * 100.0
         yly_ret.plot(ax=ax, kind="bar")
         ax.set_title('Yearly Returns (%)', fontweight='bold')
         ax.set_ylabel('')
         ax.set_xlabel('')
-        ax.set_xticklabels(ax.get_xticklabels(), rotation=45)
+        step = _year_step(stats['returns'].index)
+        labels = [
+            label.get_text() if i % step == 0 else ''
+            for i, label in enumerate(ax.get_xticklabels())
+        ]
+        ax.set_xticklabels(labels, rotation=45)
         ax.xaxis.grid(False)
 
         return ax
@@ -649,6 +662,19 @@ class TearsheetStatistics(AbstractStatistics):
 
         if filename is not None:
             fig.savefig(filename, dpi=150, bbox_inches='tight')
+
+    def save_equity_csv(self, path):
+        """
+        Write the daily equity curve (and benchmark, if any) to CSV, so charts
+        and reports can be rebuilt without re-running the backtest.
+        """
+        stats = self.get_results()
+        frame = pd.DataFrame({"equity": stats["equity"]})
+        if self.benchmark is not None:
+            frame["benchmark"] = stats["equity_b"]
+        frame.index.name = "date"
+        frame.to_csv(path)
+        return path
 
     def get_filename(self, filename=""):
         if filename == "":
